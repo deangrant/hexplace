@@ -9,7 +9,8 @@ mod common;
 
 use common::{sample_places, TestResult};
 use hexplace_core::{
-    AddressParts, BatchItem, BatchRequest, Geocoder, OsmType, Place, ReverseQuery, SearchQuery,
+    AddressParts, BatchItem, BatchRequest, GeoPoint, Geocoder, OsmType, Place, ReverseQuery,
+    SearchQuery,
 };
 use hexplace_engine::import::{import_pbf, import_places};
 use hexplace_engine::{Engine, EngineConfig};
@@ -188,6 +189,28 @@ fn import_and_reverse_known_point() -> TestResult {
     assert!(
         hits.iter().any(|h| h.name.as_deref() == Some("Paris")),
         "reverse near Paris must include the Paris place"
+    );
+    Ok(())
+}
+
+#[test]
+fn reverse_caps_oversized_hand_built_limit() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    import_places(sample_places(), dir.path())?;
+    let engine = Engine::open(EngineConfig::new(dir.path()))?;
+    // Bypass `ReverseQuery::new` so the public `limit` field can exceed MAX_LIMIT.
+    let query = ReverseQuery {
+        point: GeoPoint::new(48.8566, 2.3522)?,
+        limit: ReverseQuery::MAX_LIMIT.saturating_add(10_000),
+    };
+    let hits = engine.reverse(&query)?;
+    assert!(
+        hits.len() <= ReverseQuery::MAX_LIMIT,
+        "hand-built oversized reverse limit must still clamp to MAX_LIMIT"
+    );
+    assert!(
+        hits.iter().any(|h| h.name.as_deref() == Some("Paris")),
+        "capped reverse near Paris must still include the Paris place"
     );
     Ok(())
 }
