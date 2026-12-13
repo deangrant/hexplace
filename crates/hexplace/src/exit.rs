@@ -32,7 +32,7 @@ pub const fn exit_status(err: &CoreError) -> u8 {
 }
 
 /// Maps a fatal [`CoreError`] to a process [`ExitCode`].
-#[must_use]
+#[must_use = "process exit codes should be returned from main"]
 pub fn exit_code_for(err: &CoreError) -> ExitCode {
     ExitCode::from(exit_status(err))
 }
