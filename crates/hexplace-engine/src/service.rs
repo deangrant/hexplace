@@ -231,8 +231,10 @@ impl Geocoder for Engine {
     }
 
     fn reverse(&self, query: &ReverseQuery) -> Result<Vec<PlaceHit>, CoreError> {
+        // Cap ranking; allocate with the constant so capacity is not user-tainted.
+        let limit = query.limit.min(ReverseQuery::MAX_LIMIT);
         let candidates = self.spatial.candidates(query)?;
-        let mut best: Vec<(f32, PlaceId)> = Vec::with_capacity(query.limit);
+        let mut best: Vec<(f32, PlaceId)> = Vec::with_capacity(ReverseQuery::MAX_LIMIT);
         for id in candidates {
             let Ok((lat, lon)) = self.store.coord(id) else {
                 continue;
@@ -242,7 +244,7 @@ impl Geocoder for Engine {
             };
             let distance = haversine_m(query.point.lat, query.point.lon, lat, lon);
             let score = reverse_score(distance, importance);
-            push_best(&mut best, score, id, query.limit);
+            push_best(&mut best, score, id, limit);
         }
         let mut results = Vec::with_capacity(best.len());
         for (score, id) in best {
